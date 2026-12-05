@@ -4,6 +4,7 @@ Put the Kavimo Vis3 video player in a Vue app with a single component.
 
 - Vue 2.6, Vue 2.7 and Vue 3
 - Safe with server-side rendering (e.g. Nuxt)
+- Plays signed, one-time links from the Kavimo API
 - Cleans up after itself: when the component unmounts, the player stops downloading and is removed
 
 
@@ -30,6 +31,8 @@ import Vis3 from '@kavimo-tehran/vis3-vue'
 
 - `domainName` is your Kavimo stream domain, without `https://`
 - `ID` is the ID of the video
+
+To play a signed, one-time link from the API instead, see [One-time link from the API](#one-time-link-from-the-api).
 
 
 ## Examples
@@ -147,9 +150,95 @@ const videoID = ref('xxxxxxxxxxxx')
 </template>
 ```
 
+### One-time link from the API
+
+Instead of `domainName` and `ID`, give `url` a signed embed link from the Kavimo API: `POST /medias/secure-embeds` (or `/lives/secure-embeds` for a live) returns it in `result.embeds.script.src`. By default it works only once, so a copied link plays nothing. When `url` is set, `domainName` and `ID` are ignored.
+
+Ask for the link on your server, since the request carries your API token, which must never reach the browser:
+
+```js
+// server/api/embed-link.post.js (Nuxt; any backend works the same way)
+export default defineEventHandler(async (event) => {
+  const { id } = await readBody(event)
+  // Check here that the signed-in viewer may watch this video
+
+  const res = await fetch(`https://${process.env.KAVIMO_API_DOMAIN}/medias/secure-embeds`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.KAVIMO_API_TOKEN}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ id }),
+  })
+  const data = await res.json()
+
+  return { url: data.result.embeds.script.src }
+})
+```
+
+Then fetch a new link each time the player is shown, and pass it to `url`:
+
+```vue
+<!-- SecurePlayer.vue -->
+<script setup>
+import { ref, onMounted } from 'vue'
+import Vis3 from '@kavimo-tehran/vis3-vue'
+
+const props = defineProps({ videoID: String })
+const url = ref(null)
+
+onMounted(async () => {
+  const res = await fetch('/api/embed-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: props.videoID }),
+  })
+  url.value = (await res.json()).url
+})
+</script>
+
+<template>
+  <Vis3 v-if="url" :url="url" />
+</template>
+```
+
+To show another video, give it a `key`: `<SecurePlayer :key="videoID" :videoID="videoID" />`.
+
+A one-time link builds the player once. The props are read when `<Vis3 />` mounts, and each mount needs a link that has not been used yet:
+
+- Fetch the link in the component that shows the player, as above, so that every mount gets its own. Don't keep it in a store or a cache, or render it into a page that is cached or prerendered: whoever comes next would get a used link.
+- To play a new link in the same `<Vis3 />`, give it `:key="url"` so it rebuilds.
+- The link also expires (24 hours by default, set with `--expire-time-link`), so ask for it just before showing the player.
+
 ### Watermark (DRM text)
 
-Show the viewer's details over the video, so a screen recording can be traced back:
+Show the viewer's details over the video, so a screen recording can be traced back. There are two ways.
+
+**In the address (recommended).** Add `drmtext_options` to the link on your server, where you know who the viewer is. The watermark is set before the player loads, and no JavaScript is needed. The value is the options as JSON, encoded in base64, then URL-encoded. In the route of [One-time link from the API](#one-time-link-from-the-api), replace the last line with:
+
+```js
+  // The viewer comes from your session, never from the request body
+  const viewer = await getViewer(event) // your own code
+
+  const options = {
+    text: [viewer.email, viewer.phone],
+    time: 4,
+    color: '#FFFFFF',
+    fontSize: '15px',
+    opacity: 0.4,
+  }
+  const drmtext = encodeURIComponent(Buffer.from(JSON.stringify(options)).toString('base64'))
+
+  return { url: `${data.result.embeds.script.src}?drmtext_options=${drmtext}` }
+```
+
+The component stays `<Vis3 :url="url" />`, and adds its own parameters after `drmtext_options`.
+
+- `Buffer` encodes the text as UTF-8, so a watermark in any language, Persian too, shows correctly. Don't use `btoa()` on its own: it fails on non-Latin text.
+- When the address has `drmtext_options`, `api.DRMText()` is ignored.
+- This works without a signed link too: `url` can be the plain embed address, e.g. `https://stream.domain.com/xxxxxxxxxxxx/embed?drmtext_options=...`.
+
+**With the player API.** Call `api.DRMText()` in `onLoad`, before playback starts:
 
 ```js
 const handleLoad = (media) => {
@@ -168,11 +257,12 @@ const handleLoad = (media) => {
 
 ## Props
 
-| Prop         | Type     | Required | Description                                              |
-| ------------ | -------- | -------- | -------------------------------------------------------- |
-| `domainName` | String   | Yes      | Your stream domain, e.g. `stream.domain.com`             |
-| `ID`         | String   | Yes      | The video ID                                             |
-| `onLoad`     | Function | No       | Called once the player is ready, with the `media` object |
+| Prop         | Type     | Required     | Description                                              |
+| ------------ | -------- | ------------ | -------------------------------------------------------- |
+| `domainName` | String   | Unless `url` | Your stream domain, e.g. `stream.domain.com`             |
+| `ID`         | String   | Unless `url` | The video ID                                             |
+| `url`        | String   | No           | An embed address to load instead of the one built from `domainName` and `ID`, usually a signed link from the API (`script.src`). It may carry its own parameters, such as `drmtext_options`. See [One-time link from the API](#one-time-link-from-the-api) |
+| `onLoad`     | Function | No           | Called once the player is ready, with the `media` object |
 
 
 ## The `media` object
@@ -244,5 +334,6 @@ You don't need `Destroy()` with `<Vis3 />`: unmounting the component already doe
 | Problem                          | Fix                                                                 |
 | -------------------------------- | ------------------------------------------------------------------- |
 | Nothing shows up                 | Check `domainName` (no `https://`, no trailing `/`) and `ID`        |
+| Nothing shows up with `url`      | The link was used already or has expired: get a new one for each mount of the player. Pass `script.src`, not `script.tag` |
 | Changing `ID` shows the old video | Add `:key="ID"` so the component rebuilds (see *Show another video*) |
 | `onLoad` is never called         | Pass a function: `:onLoad="handleLoad"`, not `onLoad="handleLoad"`  |

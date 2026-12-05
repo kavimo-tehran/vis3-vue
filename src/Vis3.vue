@@ -8,7 +8,9 @@ export default {
   props: {
     onLoad: Function,
     domainName: String,
-    ID: String
+    ID: String,
+    // An embed address to load instead, such as a signed (often one-time) link from the API
+    url: String
   },
   data() {
     return { containerID: '' }
@@ -31,7 +33,8 @@ export default {
 
       this.script = document.createElement('script')
       this.script.async = true
-      this.script.src = `https://${this.domainName || ''}/${this.ID || ''}/embed?container=${this.containerID}&callback=${callback}`
+      const embedURL = this.url || `https://${this.domainName || ''}/${this.ID || ''}/embed`
+      this.script.src = `${embedURL}${embedURL.includes('?') ? '&' : '?'}container=${this.containerID}&callback=${callback}`
       document.body.appendChild(this.script)
     })
   },
