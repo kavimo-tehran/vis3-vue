@@ -235,10 +235,10 @@ Show the viewer's details over the video, so a screen recording can be traced ba
 The component stays `<Vis3 :url="url" />`, and adds its own parameters after `drmtext_options`.
 
 - `Buffer` encodes the text as UTF-8, so a watermark in any language, Persian too, shows correctly. Don't use `btoa()` on its own: it fails on non-Latin text.
-- When the address has `drmtext_options`, `api.DRMText()` is ignored.
+- When the address has `drmtext_options`, the address wins: `api.DRMText()` is ignored and returns `false`.
 - This works without a signed link too: `url` can be the plain embed address, e.g. `https://stream.domain.com/xxxxxxxxxxxx/embed?drmtext_options=...`.
 
-**With the player API.** Call `api.DRMText()` in `onLoad`, before playback starts:
+**With the player API.** Call `api.DRMText()` once, in `onLoad`:
 
 ```js
 const handleLoad = (media) => {
@@ -253,6 +253,9 @@ const handleLoad = (media) => {
   })
 }
 ```
+
+- The watermark is written once. The first call sets it and returns `true`. Any later call, from your code or from anything else on the page, is ignored and returns `false`.
+- To show another watermark, for example after another user signs in, rebuild the player with a new `:key`.
 
 
 ## Props
