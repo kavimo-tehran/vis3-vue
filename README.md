@@ -3,6 +3,7 @@
 Put the Kavimo Vis3 video player in a Vue app with a single component.
 
 - Vue 2.6, Vue 2.7 and Vue 3
+- Plays videos and live streams, with the live's chat
 - Safe with server-side rendering (e.g. Nuxt)
 - Plays signed, one-time links from the Kavimo API
 - Cleans up after itself: when the component unmounts, the player stops downloading and is removed
@@ -30,7 +31,7 @@ import Vis3 from '@kavimo-tehran/vis3-vue'
 ```
 
 - `domainName` is your Kavimo stream domain, without `https://`
-- `ID` is the ID of the video
+- `ID` is the ID of the video. For a live, add `live`: see [Live stream](#live-stream)
 
 To play a signed, one-time link from the API instead, see [One-time link from the API](#one-time-link-from-the-api).
 
@@ -150,6 +151,40 @@ const videoID = ref('xxxxxxxxxxxx')
 </template>
 ```
 
+### Live stream
+
+Add `live` when `ID` is the ID of a live:
+
+```vue
+<Vis3 domainName="stream.domain.com" ID="xxxxxxxxxxxx" live />
+```
+
+The player shows when the live starts, plays by itself once it is on air, and carries its chat. A few things differ from a video:
+
+- `get.Duration()` returns `undefined`.
+- `Seek`, `Forward` and `Rewind` work only when the live has DVR.
+- Don't rely on `OnEnded` for the end of the broadcast.
+
+The chat asks viewers for a name. If the viewer is signed in to your site, name them in `onLoad` and the chat asks nothing:
+
+```vue
+<script setup>
+import Vis3 from '@kavimo-tehran/vis3-vue'
+
+const props = defineProps({ user: Object })
+
+const handleLoad = (media) => {
+  media.api.SetViewer({ id: props.user.id, name: props.user.name })
+}
+</script>
+
+<template>
+  <Vis3 domainName="stream.domain.com" ID="xxxxxxxxxxxx" live :onLoad="handleLoad" />
+</template>
+```
+
+To play a live by a signed link, pass it to `url`, without `live`: see [One-time link from the API](#one-time-link-from-the-api).
+
 ### One-time link from the API
 
 Instead of `domainName` and `ID`, give `url` a signed embed link from the Kavimo API: `POST /medias/secure-embeds` (or `/lives/secure-embeds` for a live) returns it in `result.embeds.script.src`. By default it works only once, so a copied link plays nothing. When `url` is set, `domainName` and `ID` are ignored.
@@ -263,7 +298,8 @@ const handleLoad = (media) => {
 | Prop         | Type     | Required     | Description                                              |
 | ------------ | -------- | ------------ | -------------------------------------------------------- |
 | `domainName` | String   | Unless `url` | Your stream domain, e.g. `stream.domain.com`             |
-| `ID`         | String   | Unless `url` | The video ID                                             |
+| `ID`         | String   | Unless `url` | The ID of the video or the live                          |
+| `live`       | Boolean  | No           | Set it when `ID` is the ID of a live. Not needed with `url`. See [Live stream](#live-stream) |
 | `url`        | String   | No           | An embed address to load instead of the one built from `domainName` and `ID`, usually a signed link from the API (`script.src`). It may carry its own parameters, such as `drmtext_options`. See [One-time link from the API](#one-time-link-from-the-api) |
 | `onLoad`     | Function | No           | Called once the player is ready, with the `media` object |
 
@@ -312,6 +348,10 @@ You don't need `Destroy()` with `<Vis3 />`: unmounting the component already doe
 | `events.OnEnded(fn)`      | The video reaches the end                      |
 | `events.OnTimeupdate(fn)` | The position changes; read `get.CurrentTime()` |
 
+### `api.SetViewer({ id, name })`: name the viewer in a live's chat
+
+The chat writes under this name and asks none. Only the first valid call counts: it returns `true`, any later one `false`. For another viewer, rebuild the player with a new `:key`.
+
 ### `api.DRMText(options)`: watermark
 
 | Option      | Example                | Description                      |
@@ -328,7 +368,7 @@ You don't need `Destroy()` with `<Vis3 />`: unmounting the component already doe
 ## Good to know
 
 - **Unmounting** removes the player (`beforeDestroy` in Vue 2, `beforeUnmount` in Vue 3): it stops downloading and leaves nothing behind. No cleanup code is needed.
-- **`<keep-alive>` / `<KeepAlive>`**: a cached component is not unmounted, so the player is kept. While it is off the page it downloads nothing, and it carries on when it comes back.
+- **`<keep-alive>` / `<KeepAlive>`**: a cached component is not unmounted, so the player is kept. While it is off the page a video downloads nothing, and it carries on when it comes back. A live goes on downloading: leave it out of `<KeepAlive>`, so it is unmounted instead.
 - **Server-side rendering (e.g. Nuxt)**: the server renders an empty `<div>`, and the player is built in the browser.
 
 
@@ -336,7 +376,7 @@ You don't need `Destroy()` with `<Vis3 />`: unmounting the component already doe
 
 | Problem                          | Fix                                                                 |
 | -------------------------------- | ------------------------------------------------------------------- |
-| Nothing shows up                 | Check `domainName` (no `https://`, no trailing `/`) and `ID`        |
+| Nothing shows up                 | Check `domainName` (no `https://`, no trailing `/`) and `ID`; for a live, add `live` |
 | Nothing shows up with `url`      | The link was used already or has expired: get a new one for each mount of the player. Pass `script.src`, not `script.tag` |
 | Changing `ID` shows the old video | Add `:key="ID"` so the component rebuilds (see *Show another video*) |
 | `onLoad` is never called         | Pass a function: `:onLoad="handleLoad"`, not `onLoad="handleLoad"`  |
