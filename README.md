@@ -89,6 +89,14 @@ export default {
 
 Browsers may block autoplay with sound until the viewer has interacted with the page.
 
+### Start muted
+
+```vue
+<Vis3 domainName="stream.domain.com" ID="xxxxxxxxxxxx" autoplay mute />
+```
+
+The player starts without sound, and the viewer turns it on with the volume button. It works for a live too. The button has to be there: when the volume control, or all the controls, are off in the settings of the video or the live, `mute` has no effect.
+
 ### Player size
 
 ```vue
@@ -322,6 +330,7 @@ const handleLoad = (media) => {
 | `url`        | String   | No           | An embed address to load instead of the one built from `domainName` and `ID`, usually a signed link from the API (`script.src`). It may carry its own parameters, such as `drmtext_options`. See [One-time link from the API](#one-time-link-from-the-api) |
 | `onLoad`     | Function | No           | Called once the player is ready, with the `media` object |
 | `autoplay`   | Boolean  | No           | Start playing as soon as the player is ready             |
+| `mute`       | Boolean  | No           | Start without sound. See [Start muted](#start-muted)     |
 | `size`       | String   | No           | A preset like `"portrait"` or a resolution like `"1280x720"` |
 
 

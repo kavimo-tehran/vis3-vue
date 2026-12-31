@@ -14,6 +14,8 @@ export default {
     // An embed address to load instead, such as a signed (often one-time) link from the API
     url: String,
     autoplay: Boolean,
+    // Starts without sound
+    mute: Boolean,
     // A preset ("portrait") or a resolution ("1280x720")
     size: String
   },
@@ -39,7 +41,7 @@ export default {
       this.script = document.createElement('script')
       this.script.async = true
       const embedURL = this.url || `https://${this.domainName || ''}/${this.live ? 'live/' : ''}${this.ID || ''}/embed`
-      const query = `container=${this.containerID}&callback=${callback}${this.autoplay ? '&autoplay=true' : ''}${this.size ? `&size=${this.size}` : ''}`
+      const query = `container=${this.containerID}&callback=${callback}${this.autoplay ? '&autoplay=true' : ''}${this.mute ? '&muted=true' : ''}${this.size ? `&size=${this.size}` : ''}`
       this.script.src = `${embedURL}${embedURL.includes('?') ? '&' : '?'}${query}`
       document.body.appendChild(this.script)
     })
