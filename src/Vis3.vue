@@ -12,7 +12,10 @@ export default {
     // Whether ID is of a live, which is served under /live/
     live: Boolean,
     // An embed address to load instead, such as a signed (often one-time) link from the API
-    url: String
+    url: String,
+    autoplay: Boolean,
+    // A preset ("portrait") or a resolution ("1280x720")
+    size: String
   },
   data() {
     return { containerID: '' }
@@ -36,7 +39,8 @@ export default {
       this.script = document.createElement('script')
       this.script.async = true
       const embedURL = this.url || `https://${this.domainName || ''}/${this.live ? 'live/' : ''}${this.ID || ''}/embed`
-      this.script.src = `${embedURL}${embedURL.includes('?') ? '&' : '?'}container=${this.containerID}&callback=${callback}`
+      const query = `container=${this.containerID}&callback=${callback}${this.autoplay ? '&autoplay=true' : ''}${this.size ? `&size=${this.size}` : ''}`
+      this.script.src = `${embedURL}${embedURL.includes('?') ? '&' : '?'}${query}`
       document.body.appendChild(this.script)
     })
   },

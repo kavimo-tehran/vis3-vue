@@ -81,6 +81,24 @@ export default {
 </script>
 ```
 
+### Autoplay
+
+```vue
+<Vis3 domainName="stream.domain.com" ID="xxxxxxxxxxxx" autoplay />
+```
+
+Browsers may block autoplay with sound until the viewer has interacted with the page.
+
+### Player size
+
+```vue
+<!-- A preset -->
+<Vis3 domainName="stream.domain.com" ID="xxxxxxxxxxxx" size="portrait" />
+
+<!-- A resolution -->
+<Vis3 domainName="stream.domain.com" ID="xxxxxxxxxxxx" size="1280x720" />
+```
+
 ### Control the player with your own buttons
 
 Keep `media.api` from `onLoad`, then call it whenever you need:
@@ -161,6 +179,7 @@ Add `live` when `ID` is the ID of a live:
 
 The player shows when the live starts, plays by itself once it is on air, and carries its chat. A few things differ from a video:
 
+- `autoplay` has no effect: a live always plays by itself.
 - `get.Duration()` returns `undefined`.
 - `Seek`, `Forward` and `Rewind` work only when the live has DVR.
 - Don't rely on `OnEnded` for the end of the broadcast.
@@ -302,6 +321,8 @@ const handleLoad = (media) => {
 | `live`       | Boolean  | No           | Set it when `ID` is the ID of a live. Not needed with `url`. See [Live stream](#live-stream) |
 | `url`        | String   | No           | An embed address to load instead of the one built from `domainName` and `ID`, usually a signed link from the API (`script.src`). It may carry its own parameters, such as `drmtext_options`. See [One-time link from the API](#one-time-link-from-the-api) |
 | `onLoad`     | Function | No           | Called once the player is ready, with the `media` object |
+| `autoplay`   | Boolean  | No           | Start playing as soon as the player is ready             |
+| `size`       | String   | No           | A preset like `"portrait"` or a resolution like `"1280x720"` |
 
 
 ## The `media` object
